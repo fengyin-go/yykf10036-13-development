@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from app.schemas import DispatchPayload
 from app.services import SERVICES, service_for
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块协作"])
@@ -124,3 +125,45 @@ def expert_plan_revision(relic_name: str) -> dict[str, Any]:
         raise HTTPException(404, "必需模块不存在或方法未实现")
     result = svc.suggest_plan_revision(relic_name)
     return result
+
+
+# ------------------------------------------------------------------
+# 捐赠记录 → 档案归档：编目派办联联动
+# ------------------------------------------------------------------
+
+@router.post("/donation/dispatch-catalog")
+def dispatch_catalog(payload: DispatchPayload) -> dict[str, Any]:
+    """批量派办编目：为选中的已接收捐赠单逐条出具编目派办联（幂等）。"""
+    svc = service_for("donation")
+    if not svc or not hasattr(svc, "dispatch_catalog"):
+        raise HTTPException(404, "捐赠模块不存在或未实现批量派办")
+    result, message = svc.dispatch_catalog(payload.ids)
+    return {"ok": result is not None, "message": message, **(result or {})}
+
+
+@router.get("/donation/dispatch-board")
+def dispatch_board() -> dict[str, Any]:
+    """捐赠待办板：逐件派办进度、缺派办联的件、需补核的来源。"""
+    svc = service_for("donation")
+    if not svc or not hasattr(svc, "dispatch_board"):
+        raise HTTPException(404, "捐赠模块不存在或未实现待办板")
+    return svc.dispatch_board()
+
+
+@router.get("/archive/pending-dispatches")
+def pending_dispatches() -> dict[str, Any]:
+    """档案归档待领取的编目派办联。"""
+    svc = service_for("archive_doc")
+    if not svc or not hasattr(svc, "pending_dispatches"):
+        raise HTTPException(404, "档案模块不存在或未实现派办联查询")
+    return {"items": svc.pending_dispatches()}
+
+
+@router.post("/archive/claim-dispatch/{dispatch_id}")
+def claim_dispatch(dispatch_id: int) -> dict[str, Any]:
+    """领取编目派办联：生成档案草稿进入编制，领取结果同步捐赠待办。"""
+    svc = service_for("archive_doc")
+    if not svc or not hasattr(svc, "claim_dispatch"):
+        raise HTTPException(404, "档案模块不存在或未实现领取派办")
+    result, message = svc.claim_dispatch(dispatch_id)
+    return {"ok": result is not None, "message": message, **(result or {})}

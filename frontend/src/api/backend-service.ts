@@ -1,6 +1,15 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type {
+  ActionResult,
+  ClaimResult,
+  DispatchBatchResult,
+  DispatchBoard,
+  DispatchSlip,
+  EntryRow,
+  OverviewResult,
+  PageResult,
+} from '@/data/types'
 
 export { moduleMeta }
 
@@ -57,5 +66,37 @@ export async function downloadEntries(
 export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
+  return await response.json()
+}
+
+/** 捐赠记录：批量派办编目，一次提交选中的捐赠单 id。 */
+export async function dispatchCatalog(ids: number[]): Promise<DispatchBatchResult> {
+  const response = await request('/api/cross/donation/dispatch-catalog', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
+  return await response.json()
+}
+
+/** 捐赠记录：待办板（逐件派办进度、缺件、需补核来源）。 */
+export async function loadDispatchBoard(): Promise<DispatchBoard> {
+  const response = await request('/api/cross/donation/dispatch-board')
+  if (!response.ok) throw new Error('捐赠待办读取失败')
+  return await response.json()
+}
+
+/** 档案归档：待领取的编目派办联。 */
+export async function loadPendingDispatches(): Promise<DispatchSlip[]> {
+  const response = await request('/api/cross/archive/pending-dispatches')
+  if (!response.ok) throw new Error('待领取派办联读取失败')
+  const payload = await response.json()
+  return payload.items as DispatchSlip[]
+}
+
+/** 档案归档：领取编目派办联，生成档案进入编制。 */
+export async function claimDispatch(dispatchId: number): Promise<ClaimResult> {
+  const response = await request(`/api/cross/archive/claim-dispatch/${dispatchId}`, {
+    method: 'POST',
+  })
   return await response.json()
 }

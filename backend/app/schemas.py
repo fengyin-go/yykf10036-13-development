@@ -29,3 +29,8 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class DispatchPayload(BaseModel):
+    """批量派办编目：一次提交选中的捐赠单 id 列表。"""
+    ids: list[int] = Field(default_factory=list)
